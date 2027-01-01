@@ -56,8 +56,8 @@ public final class AppUpdater {
     }
 
     private static String manifestUrl() {
-        return "https://github.com/" + BuildConfig.GITHUB_REPO
-            + "/releases/latest/download/latest.json?t=" + System.currentTimeMillis();
+        return "https://raw.githubusercontent.com/" + BuildConfig.GITHUB_REPO
+            + "/releases/latest.json?t=" + System.currentTimeMillis();
     }
 
     public static UpdateInfo checkLatest() throws Exception {

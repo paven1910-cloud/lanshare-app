@@ -64,7 +64,7 @@ type Updater struct {
 
 func NewUpdater() *Updater {
 	return &Updater{
-		manifestURL: fmt.Sprintf("https://github.com/%s/releases/latest/download/latest.json", GitHubRepo),
+		manifestURL: fmt.Sprintf("https://raw.githubusercontent.com/%s/releases/latest.json", GitHubRepo),
 	}
 }
 

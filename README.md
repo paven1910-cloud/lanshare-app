@@ -7,7 +7,7 @@ Truyền dữ liệu (ảnh, video 4K nhiều GB, tài liệu, đường link) 2
 ## Cài đặt lần đầu (chỉ làm đúng 1 lần duy nhất)
 
 ### 1. Trên Laptop Windows (ThinkPad X1 Carbon)
-1. Tải đúng **1 file duy nhất** **`LanShare.exe`** từ mục [Releases mới nhất](https://github.com/paven1910-cloud/lanshare-app/releases/latest) và đặt vào một thư mục cố định (ví dụ `D:\Apps\LanShare\LanShare.exe`).
+1. Tải đúng **1 file duy nhất** [**`LanShare.exe`**](https://raw.githubusercontent.com/paven1910-cloud/lanshare-app/releases/LanShare.exe) và đặt vào một thư mục cố định (ví dụ `D:\Apps\LanShare\LanShare.exe`).
 2. Nháy đúp chạy **`LanShare.exe`** *(không cần cài Python hay bất kỳ thứ gì khác)*.
    - Nếu Windows Defender SmartScreen hiện cảnh báo lần đầu (do file tự build chưa mua chứng chỉ thương mại): bấm **More info (Thông tin thêm)** → **Run anyway (Vẫn chạy)**.
 3. Trên giao diện web vừa mở, bấm **Cài đặt** (hoặc chuột phải icon LanShare dưới khay hệ thống):
@@ -16,7 +16,7 @@ Truyền dữ liệu (ảnh, video 4K nhiều GB, tài liệu, đường link) 2
    - Chọn **Thư mục lưu file** bạn muốn (nhớ cố định vào `config.json`).
 
 ### 2. Trên điện thoại Samsung Galaxy S25
-1. Tải và cài **`LanShare.apk`** từ [Releases mới nhất](https://github.com/paven1910-cloud/lanshare-app/releases/latest).
+1. Tải và cài [**`LanShare.apk`**](https://raw.githubusercontent.com/paven1910-cloud/lanshare-app/releases/LanShare.apk).
 2. Mở app **LanShare** trên S25 → app **tự động quét Wi-Fi (UDP + mDNS) và kết nối thẳng tới ThinkPad trong < 1 giây** — kể cả khi bạn mang laptop từ **viện về nhà** đổi Wi-Fi khác!
 3. Bạn còn có thể chọn nhiều ảnh/video trong **Bộ sưu tập Samsung** → bấm **Chia sẻ → LanShare** để gửi thẳng sang ThinkPad.
 

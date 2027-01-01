@@ -82,7 +82,7 @@ PC_SIZE=$(stat -c%s "$DIST_DIR/LanShare.exe")
 APK_SHA=$(sha256sum "$DIST_DIR/LanShare.apk" | awk '{print $1}')
 APK_SIZE=$(stat -c%s "$DIST_DIR/LanShare.apk")
 PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-BASE_DL="https://github.com/${GITHUB_REPO}/releases/download/${TAG}"
+BASE_DL="https://raw.githubusercontent.com/${GITHUB_REPO}/releases"
 
 jq -n \
   --arg version "$VERSION" \
@@ -110,25 +110,37 @@ jq -n \
 
 ls -lh "$DIST_DIR/LanShare.exe" "$DIST_DIR/LanShare.apk" "$DIST_DIR/latest.json"
 
-# 5. Optional GitHub Release publish
+# 5. Optional publish via single-commit orphan `releases` branch + GitHub Release notes
 if [[ "$PUBLISH" == "true" ]]; then
-  echo "[5/5] Publishing ${TAG} to GitHub Releases (${GITHUB_REPO})..."
+  echo "[5/5] Publishing ${TAG} to branch 'releases' & GitHub Releases (${GITHUB_REPO})..."
+  TMP_REL=$(mktemp -d)
+  cp "$DIST_DIR/LanShare.exe" "$DIST_DIR/LanShare.apk" "$DIST_DIR/latest.json" "$TMP_REL/"
+  (
+    cd "$TMP_REL"
+    git init -q -b releases
+    git config user.name "LanShare Builder"
+    git config user.email "paven1910-cloud@users.noreply.github.com"
+    git add LanShare.exe LanShare.apk latest.json
+    git commit -q -m "Release ${TAG}"
+    git remote add origin "https://github.com/${GITHUB_REPO}.git"
+    git push --force origin releases
+  )
+  rm -rf "$TMP_REL"
+
+  RELEASE_NOTES=$(cat <<EOF
+${CHANGELOG}
+
+### Tải xuống trực tiếp (cài lần đầu — từ lần sau chỉ cần bấm nút **Cập nhật** ngay trong app):
+- **Windows PC (ThinkPad):** [LanShare.exe](${BASE_DL}/LanShare.exe) (SHA-256: \`${PC_SHA}\`)
+- **Android (Samsung S25):** [LanShare.apk](${BASE_DL}/LanShare.apk) (SHA-256: \`${APK_SHA}\`)
+EOF
+)
   if gh release view "$TAG" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
-    gh release upload "$TAG" \
-      "$DIST_DIR/LanShare.exe" \
-      "$DIST_DIR/LanShare.apk" \
-      "$DIST_DIR/latest.json" \
-      --repo "$GITHUB_REPO" --clobber
+    gh release edit "$TAG" --repo "$GITHUB_REPO" --title "LanShare ${TAG}" --notes "$RELEASE_NOTES"
   else
-    gh release create "$TAG" \
-      "$DIST_DIR/LanShare.exe" \
-      "$DIST_DIR/LanShare.apk" \
-      "$DIST_DIR/latest.json" \
-      --repo "$GITHUB_REPO" \
-      --title "LanShare ${TAG}" \
-      --notes "$CHANGELOG"
+    gh release create "$TAG" --repo "$GITHUB_REPO" --title "LanShare ${TAG}" --notes "$RELEASE_NOTES"
   fi
   echo "Published: https://github.com/${GITHUB_REPO}/releases/tag/${TAG}"
 else
-  echo "[5/5] Build complete (dry run). Pass --publish to upload to GitHub Releases."
+  echo "[5/5] Build complete (dry run). Pass --publish to upload to GitHub."
 fi
