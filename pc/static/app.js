@@ -1058,7 +1058,10 @@
   async function openHostFolder(itemId = null) {
     try {
       const q = itemId ? `?item_id=${encodeURIComponent(itemId)}` : "";
-      await api(`/api/open-folder${q}`, { method: "POST" });
+      const res = await api(`/api/open-folder${q}`, { method: "POST" });
+      if (res?.path) {
+        showToast(`Đã mở thư mục: ${res.path}`, "info", 2200);
+      }
     } catch (err) {
       showToast(err.message, "error");
     }

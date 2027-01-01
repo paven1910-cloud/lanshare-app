@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "android_version_code": 20000,
+  "version": "2.0.1",
+  "android_version_code": 20001,
   "github_repo": "paven1910-cloud/lanshare-app",
-  "changelog": "Phiên bản 2.0.0: App PC LanShare.exe độc lập (không cần Python), App Android LanShare.apk tự tìm ThinkPad trên mọi mạng Wi-Fi, sửa lỗi mở thư mục Explorer nổi lên trước & chọn đúng file, hỗ trợ chia sẻ trực tiếp từ Bộ sưu tập Samsung S25, và nút Cập nhật 1 chạm cho cả PC lẫn điện thoại."
+  "changelog": "v2.0.1: Sửa triệt để nút 'Mở thư mục' trên Windows 11 — dùng Windows Shell API (SHOpenFolderAndSelectItems) và tự động đưa cửa sổ File Explorer nổi lên trên cùng trước Chrome kèm bôi đậm đúng file vừa nhận."
 }

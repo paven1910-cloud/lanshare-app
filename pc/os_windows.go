@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -45,12 +46,20 @@ const (
 	tpmRightButton   = 0x0002
 	tpmBottomAlign   = 0x0020
 	tpmReturnCmd     = 0x0100
-	swShow           = 5
 	swHide           = 0
+	swShowNormal     = 1
+	swShow           = 5
+	swRestore        = 9
 	idiApplication   = 32512
 	imageIcon        = 1
 	lrDefaultSize    = 0x00000040
 	lrShared         = 0x00008000
+	swpNosize        = 0x0001
+	swpNomove        = 0x0002
+	swpShowWindow    = 0x0040
+	hwndTopmost      = ^uintptr(0) // -1
+	hwndNoTopmost    = ^uintptr(1) // -2
+	coinitApartment  = 0x2
 )
 
 const (
@@ -68,6 +77,7 @@ const (
 var (
 	modUser32   = syscall.NewLazyDLL("user32.dll")
 	modShell32  = syscall.NewLazyDLL("shell32.dll")
+	modOle32    = syscall.NewLazyDLL("ole32.dll")
 	modKernel32 = syscall.NewLazyDLL("kernel32.dll")
 
 	procAllowSetForegroundWindow = modUser32.NewProc("AllowSetForegroundWindow")
@@ -89,10 +99,30 @@ var (
 	procDestroyMenu              = modUser32.NewProc("DestroyMenu")
 	procGetCursorPos             = modUser32.NewProc("GetCursorPos")
 	procSetForegroundWindow      = modUser32.NewProc("SetForegroundWindow")
+	procGetForegroundWindow      = modUser32.NewProc("GetForegroundWindow")
+	procGetWindowThreadProcessId = modUser32.NewProc("GetWindowThreadProcessId")
+	procAttachThreadInput        = modUser32.NewProc("AttachThreadInput")
+	procBringWindowToTop         = modUser32.NewProc("BringWindowToTop")
+	procSetWindowPos             = modUser32.NewProc("SetWindowPos")
+	procShowWindow               = modUser32.NewProc("ShowWindow")
+	procIsIconic                 = modUser32.NewProc("IsIconic")
+	procIsWindowVisible          = modUser32.NewProc("IsWindowVisible")
+	procSwitchToThisWindow       = modUser32.NewProc("SwitchToThisWindow")
+	procEnumWindows              = modUser32.NewProc("EnumWindows")
+	procGetClassNameW            = modUser32.NewProc("GetClassNameW")
+	procGetWindowTextW           = modUser32.NewProc("GetWindowTextW")
 
-	procShellNotifyIconW = modShell32.NewProc("Shell_NotifyIconW")
-	procShellExecuteW    = modShell32.NewProc("ShellExecuteW")
-	procGetModuleHandleW = modKernel32.NewProc("GetModuleHandleW")
+	procShellNotifyIconW           = modShell32.NewProc("Shell_NotifyIconW")
+	procShellExecuteW              = modShell32.NewProc("ShellExecuteW")
+	procILCreateFromPathW          = modShell32.NewProc("ILCreateFromPathW")
+	procILFree                     = modShell32.NewProc("ILFree")
+	procSHOpenFolderAndSelectItems = modShell32.NewProc("SHOpenFolderAndSelectItems")
+
+	procCoInitializeEx = modOle32.NewProc("CoInitializeEx")
+	procCoUninitialize = modOle32.NewProc("CoUninitialize")
+
+	procGetModuleHandleW   = modKernel32.NewProc("GetModuleHandleW")
+	procGetCurrentThreadId = modKernel32.NewProc("GetCurrentThreadId")
 )
 
 type wndClassExW struct {
@@ -171,33 +201,197 @@ func openURL(url string) {
 	)
 }
 
-// openFolderInOS brings Windows Explorer to the foreground and highlights selectFile if present.
-func openFolderInOS(dirPath, selectFile string) error {
-	_, _, _ = procAllowSetForegroundWindow.Call(asfwAny)
+type explorerWindow struct {
+	hwnd  uintptr
+	title string
+}
 
-	var cmdLine string
+var (
+	enumWinMu   sync.Mutex
+	enumWinOnce sync.Once
+	enumWinCb   uintptr
+	enumWinOut  []explorerWindow
+)
+
+func listExplorerWindows() []explorerWindow {
+	enumWinMu.Lock()
+	defer enumWinMu.Unlock()
+
+	enumWinOnce.Do(func() {
+		enumWinCb = syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
+			vis, _, _ := procIsWindowVisible.Call(hwnd)
+			if vis == 0 {
+				return 1
+			}
+			var cls [64]uint16
+			n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&cls[0])), uintptr(len(cls)))
+			if n == 0 || syscall.UTF16ToString(cls[:n]) != "CabinetWClass" {
+				return 1
+			}
+			var titleBuf [256]uint16
+			tn, _, _ := procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&titleBuf[0])), uintptr(len(titleBuf)))
+			enumWinOut = append(enumWinOut, explorerWindow{
+				hwnd:  hwnd,
+				title: syscall.UTF16ToString(titleBuf[:tn]),
+			})
+			return 1
+		})
+	})
+
+	enumWinOut = enumWinOut[:0]
+	_, _, _ = procEnumWindows.Call(enumWinCb, 0)
+	results := make([]explorerWindow, len(enumWinOut))
+	copy(results, enumWinOut)
+	return results
+}
+
+func forceWindowToForeground(target uintptr) {
+	if target == 0 {
+		return
+	}
+	iconic, _, _ := procIsIconic.Call(target)
+	if iconic != 0 {
+		_, _, _ = procShowWindow.Call(target, swRestore)
+	} else {
+		_, _, _ = procShowWindow.Call(target, swShow)
+	}
+
+	fgHwnd, _, _ := procGetForegroundWindow.Call()
+	curTid, _, _ := procGetCurrentThreadId.Call()
+	var fgTid, tgtTid uintptr
+	if fgHwnd != 0 {
+		fgTid, _, _ = procGetWindowThreadProcessId.Call(fgHwnd, 0)
+	}
+	tgtTid, _, _ = procGetWindowThreadProcessId.Call(target, 0)
+
+	if fgTid != 0 && fgTid != curTid {
+		_, _, _ = procAttachThreadInput.Call(curTid, fgTid, 1)
+		defer procAttachThreadInput.Call(curTid, fgTid, 0)
+	}
+	if tgtTid != 0 && tgtTid != curTid && tgtTid != fgTid {
+		_, _, _ = procAttachThreadInput.Call(curTid, tgtTid, 1)
+		defer procAttachThreadInput.Call(curTid, tgtTid, 0)
+	}
+
+	// Momentary TOPMOST -> NOTOPMOST + SwitchToThisWindow forces Explorer cleanly above maximized Chrome
+	_, _, _ = procSetWindowPos.Call(target, hwndTopmost, 0, 0, 0, 0, swpNomove|swpNosize|swpShowWindow)
+	_, _, _ = procSetWindowPos.Call(target, hwndNoTopmost, 0, 0, 0, 0, swpNomove|swpNosize|swpShowWindow)
+	_, _, _ = procBringWindowToTop.Call(target)
+	_, _, _ = procSetForegroundWindow.Call(target)
+	_, _, _ = procSwitchToThisWindow.Call(target, 1)
+}
+
+func activateExplorerAsync(before map[uintptr]bool, folderBase string) {
+	lowerBase := strings.ToLower(strings.TrimSpace(folderBase))
+	for attempt := 0; attempt < 15; attempt++ {
+		time.Sleep(90 * time.Millisecond)
+		wins := listExplorerWindows()
+		if len(wins) == 0 {
+			continue
+		}
+		// 1. Prefer a brand-new File Explorer window opened by our call
+		for _, w := range wins {
+			if !before[w.hwnd] {
+				forceWindowToForeground(w.hwnd)
+				return
+			}
+		}
+		// 2. Otherwise match an existing Explorer window showing our folder name (e.g. "LanShare")
+		if lowerBase != "" {
+			for _, w := range wins {
+				if strings.Contains(strings.ToLower(w.title), lowerBase) {
+					forceWindowToForeground(w.hwnd)
+					return
+				}
+			}
+		}
+		// 3. Fallback: after 450ms, bring the topmost File Explorer window to front
+		if attempt >= 5 {
+			forceWindowToForeground(wins[0].hwnd)
+			return
+		}
+	}
+}
+
+func openViaShellSelect(absPath string) bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	hr, _, _ := procCoInitializeEx.Call(0, coinitApartment)
+	if hr == 0 || hr == 1 { // S_OK or S_FALSE
+		defer procCoUninitialize.Call()
+	}
+
+	pidl, _, _ := procILCreateFromPathW.Call(uintptr(unsafe.Pointer(utf16Ptr(absPath))))
+	if pidl == 0 {
+		return false
+	}
+	defer procILFree.Call(pidl)
+
+	res, _, _ := procSHOpenFolderAndSelectItems.Call(pidl, 0, 0, 0)
+	return res == 0
+}
+
+// openFolderInOS opens Windows File Explorer in the foreground and highlights selectFile if present.
+func openFolderInOS(dirPath, selectFile string) error {
+	absDir, err := filepath.Abs(dirPath)
+	if err != nil {
+		absDir = dirPath
+	}
+	absDir = filepath.Clean(absDir)
+	_ = os.MkdirAll(absDir, 0o755)
+
+	before := make(map[uintptr]bool)
+	for _, w := range listExplorerWindows() {
+		before[w.hwnd] = true
+	}
+
+	opened := false
 	if selectFile != "" {
 		if st, err := os.Stat(selectFile); err == nil && !st.IsDir() {
 			absFile, err := filepath.Abs(selectFile)
 			if err != nil {
 				absFile = selectFile
 			}
-			// Crucial: Windows Explorer requires /select,"<path>" (NO quote before /select!)
-			cmdLine = fmt.Sprintf(`explorer.exe /select,"%s"`, filepath.Clean(absFile))
+			absFile = filepath.Clean(absFile)
+			// Primary: Official Win32 Shell COM API (handles spaces, commas, Vietnamese chars & existing tabs)
+			opened = openViaShellSelect(absFile)
+			if !opened {
+				// Fallback: ShellExecuteW explorer.exe /select,"<file>"
+				params := fmt.Sprintf(`/select,"%s"`, absFile)
+				ret, _, _ := procShellExecuteW.Call(
+					0,
+					uintptr(unsafe.Pointer(utf16Ptr("open"))),
+					uintptr(unsafe.Pointer(utf16Ptr("explorer.exe"))),
+					uintptr(unsafe.Pointer(utf16Ptr(params))),
+					0,
+					swShowNormal,
+				)
+				opened = ret > 32
+			}
 		}
-	}
-	if cmdLine == "" {
-		absDir, err := filepath.Abs(dirPath)
-		if err != nil {
-			absDir = dirPath
-		}
-		_ = os.MkdirAll(absDir, 0o755)
-		cmdLine = fmt.Sprintf(`explorer.exe "%s"`, filepath.Clean(absDir))
 	}
 
-	cmd := exec.Command("explorer.exe")
-	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: cmdLine}
-	return cmd.Start()
+	if !opened {
+		ret, _, _ := procShellExecuteW.Call(
+			0,
+			uintptr(unsafe.Pointer(utf16Ptr("explore"))),
+			uintptr(unsafe.Pointer(utf16Ptr(absDir))),
+			0,
+			0,
+			swShowNormal,
+		)
+		if ret <= 32 {
+			cmd := exec.Command("explorer.exe")
+			cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: fmt.Sprintf(`explorer.exe "%s"`, absDir)}
+			if err := cmd.Start(); err != nil {
+				return err
+			}
+		}
+	}
+
+	go activateExplorerAsync(before, filepath.Base(absDir))
+	return nil
 }
 
 // pickFolderNative opens the modern Windows folder dialog without flashing a console window.
