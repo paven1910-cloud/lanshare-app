@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LanShare" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:colorPrimary">#1A65EB</item>
+        <item name="android:colorAccent">#4F95FF</item>
+        <item name="android:statusBarColor">#0C1017</item>
+        <item name="android:navigationBarColor">#0C1017</item>
+        <item name="android:windowBackground">#0C1017</item>
+    </style>
+</resources>

@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <meta name="theme-color" content="#1a65eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="LanShare">
+  <title>LanShare — Truyền file Wi-Fi</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- Full-window drop overlay for effortless drag & drop on ThinkPad -->
+  <div id="windowDropOverlay" class="window-drop-overlay" hidden aria-hidden="true">
+    <div class="window-drop-card">
+      <svg class="icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p class="window-drop-title">Thả tệp vào bất kỳ đâu để gửi ngay</p>
+      <p class="window-drop-sub">Truyền thẳng qua Wi-Fi nội bộ — không giới hạn dung lượng</p>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/static/icons/icon-192.png" alt="" class="brand-logo" width="34" height="34">
+        <div class="brand-text">
+          <span class="brand-name">LanShare</span>
+          <span id="connStatus" class="conn-pill conn-connecting" title="Trạng thái kết nối thời gian thực">
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span id="connLabel">Đang kết nối...</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnOpenUpdate" type="button" class="btn btn-ghost" title="Kiểm tra &amp; cập nhật ứng dụng 1 chạm">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <polyline points="1 20 1 14 7 14"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+          <span class="btn-label">Cập nhật</span>
+          <span id="updateDot" class="update-dot" hidden aria-label="Có bản cập nhật mới"></span>
+        </button>
+
+        <button id="btnOpenQr" type="button" class="btn btn-ghost" title="Hiện mã QR kết nối điện thoại">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zM20 14h1v3h-1zM14 20h3v1h-3zM19 19h2v2h-2z"/>
+          </svg>
+          <span class="btn-label">Mã QR</span>
+        </button>
+
+        <button id="btnOpenSettings" type="button" class="btn btn-ghost" title="Cài đặt thư mục lưu, mã PIN &amp; giao diện">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="btn-label">Cài đặt</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auto-update available banner (only shown when a newer GitHub release is detected) -->
+    <section id="updateBanner" class="update-banner" hidden aria-live="polite">
+      <div class="update-banner-text">
+        <strong id="updateBannerTitle">Có bản cập nhật mới!</strong>
+        <span id="updateBannerSub">Bấm để cập nhật tự động trong vài giây.</span>
+      </div>
+      <button id="btnBannerUpdate" type="button" class="btn btn-sm btn-primary">Cập nhật ngay</button>
+    </section>
+
+    <!-- Quick Storage Path Strip -->
+    <section class="storage-strip" aria-label="Thư mục lưu trữ trên máy tính">
+      <div class="storage-info">
+        <svg class="icon storage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <div class="storage-text">
+          <span class="storage-caption">Lưu file trên máy tính tại:</span>
+          <div class="storage-path-row">
+            <code id="currentSaveDir" class="storage-path" title="">Đang tải...</code>
+            <span id="subfolderBadge" class="badge-mini" hidden>+ theo ngày</span>
+          </div>
+        </div>
+      </div>
+      <div class="storage-actions">
+        <button id="btnQuickChangeDir" type="button" class="btn btn-sm btn-secondary">
+          Đổi thư mục
+        </button>
+        <button id="btnQuickOpenDir" type="button" class="btn btn-sm btn-ghost" title="Mở thư mục lưu trên máy tính">
+          Mở trên laptop
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Transfer Area -->
+    <section class="transfer-panel" aria-label="Gửi dữ liệu">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Chọn tệp hoặc kéo thả tệp vào đây để gửi">
+        <input id="fileInput" type="file" multiple hidden>
+        <div class="dropzone-icon-wrap" aria-hidden="true">
+          <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h1 class="dropzone-title">Kéo thả hoặc chọn tệp để gửi ngay</h1>
+        <p class="dropzone-hint">Ảnh, video 4K, tài liệu, file nặng nhiều GB — hỗ trợ dán <strong>Ctrl+V</strong> trực tiếp</p>
+        <div class="dropzone-cta">
+          <span class="btn btn-primary btn-cta">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Chọn tệp / ảnh / video
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Text / Link Share -->
+      <form id="textForm" class="text-share-bar">
+        <label for="textInput" class="sr-only">Gửi nhanh văn bản hoặc đường link</label>
+        <textarea
+          id="textInput"
+          class="text-share-input"
+          rows="1"
+          placeholder="Dán link hoặc ghi chú nhanh để gửi qua lại giữa ThinkPad &amp; S25..."
+          maxlength="200000"
+        ></textarea>
+        <button id="btnSendText" type="submit" class="btn btn-primary text-send-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          <span>Gửi</span>
+        </button>
+      </form>
+
+      <!-- Live Upload Progress Queue -->
+      <div id="uploadQueue" class="upload-queue" hidden aria-live="polite"></div>
+    </section>
+
+    <!-- Connected Devices Chip Row -->
+    <section id="devicesBar" class="devices-bar" aria-label="Thiết bị đang kết nối" hidden>
+      <span class="devices-label">Đang kết nối:</span>
+      <div id="devicesList" class="devices-chips"></div>
+    </section>
+
+    <!-- Shared Feed -->
+    <section class="feed-section" aria-label="Danh sách đã gửi và nhận">
+      <div class="feed-header">
+        <div class="feed-tabs" role="tablist" aria-label="Lọc loại dữ liệu">
+          <button type="button" class="tab-chip active" data-filter="all" role="tab" aria-selected="true">
+            Tất cả <span id="countAll" class="tab-count">0</span>
+          </button>
+          <button type="button" class="tab-chip" data-filter="file" role="tab" aria-selected="false">
+            Tệp tin <span id="countFile" class="tab-count">0</span>
+          </button>
+          <button type="button" class="tab-chip" data-filter="text" role="tab" aria-selected="false">
+            Văn bản <span id="countText" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="feed-tools">
+          <button id="btnToggleSelect" type="button" class="btn btn-sm btn-ghost" hidden>Chọn nhiều</button>
+          <a id="btnDownloadZip" href="/api/download-zip?ids=all" class="btn btn-sm btn-secondary" hidden>
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="zipBtnLabel">Tải tất cả (.zip)</span>
+          </a>
+          <button id="btnOpenClear" type="button" class="btn btn-sm btn-ghost btn-danger-text" hidden>Dọn danh sách</button>
+        </div>
+      </div>
+
+      <div id="itemsList" class="items-list"></div>
+
+      <div id="emptyState" class="empty-state">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+          <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+          <line x1="12" y1="20" x2="12.01" y2="20"/>
+        </svg>
+        <p class="empty-title">Chưa có tệp hoặc văn bản nào</p>
+        <p class="empty-desc">Mở app LanShare trên Samsung S25 hoặc kéo thả tệp vào khung phía trên để truyền ngay.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 1-Click Update Modal Dialog -->
+  <dialog id="updateDialog" class="modal" closedby="any" aria-labelledby="updateTitle">
+    <div class="modal-header">
+      <h1 id="updateTitle" class="modal-title">Cập nhật LanShare</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Đóng">✕</button>
+      </form>
+    </div>
+    <div class="modal-body update-body">
+      <div class="version-cards">
+        <div class="version-box">
+          <span class="version-label">Đang dùng</span>
+          <strong id="verCurrent" class="version-val">v2.0.0</strong>
+        </div>
+        <div class="version-box">
+          <span class="version-label">Mới nhất</span>
+          <strong id="verLatest" class="version-val">—</strong>
+        </div>
+      </div>
+
+      <p id="updateStatusMsg" class="modal-text">Đang kiểm tra bản phát hành mới nhất...</p>
+
+      <div id="updateChangelogBox" class="changelog-box" hidden>
+        <div class="changelog-title">Thay đổi trong bản mới:</div>
+        <p id="updateChangelogText" class="changelog-text"></p>
+      </div>
+
+      <div id="updateProgressWrap" class="upload-row" hidden>
+        <div class="progress-track">
+          <div id="updateProgressFill" class="progress-fill"></div>
+        </div>
+        <div id="updateProgressLabel" class="upload-meta"><span>Đang tải bản cập nhật...</span></div>
+      </div>
+
+      <div class="update-actions">
+        <button id="btnCheckUpdateNow" type="button" class="btn btn-secondary">Kiểm tra lại</button>
+        <button id="btnApplyPcUpdate" type="button" class="btn btn-primary" hidden>Cập nhật PC ngay (1 chạm)</button>
+        <button id="btnTriggerAndroidUpdate" type="button" class="btn btn-primary" hidden>Cập nhật App S25 ngay</button>
+        <a id="linkDownloadApk" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" hidden>Tải LanShare.apk cho S25</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- QR Connect Modal Dialog -->
+  <dialog id="qrDialog" class="modal" closedby="any" aria-labelledby="qrTitle">
+    <div class="modal-header">
+      <h1 id="qrTitle" class="modal-title">Kết nối điện thoại Samsung S25</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Đóng">✕</button>
+      </form>
+    </div>
+    <div class="modal-body qr-body">
+      <div class="qr-mode-switch" role="group" aria-label="Chọn loại địa chỉ QR">
+        <button id="btnQrMdns" type="button" class="seg-btn active">Tên cố định (.local)</button>
+        <button id="btnQrIp" type="button" class="seg-btn">IP mạng Wi-Fi</button>
+      </div>
+
+      <div class="qr-frame">
+        <img id="qrImage" alt="Mã QR kết nối LanShare" width="220" height="220">
+      </div>
+
+      <div class="url-copy-box">
+        <code id="qrUrlText" class="url-code">http://lanshare.local:8888</code>
+        <button id="btnCopyQrUrl" type="button" class="btn btn-sm btn-primary">Copy</button>
+      </div>
+
+      <p id="qrHint" class="modal-hint">
+        Nếu bạn đã cài app <strong>LanShare.apk</strong> trên Samsung S25, chỉ cần mở app là tự động tìm thấy ThinkPad trên mọi mạng Wi-Fi — không cần quét QR!
+      </p>
+
+      <div id="altUrlsWrap" class="alt-urls" hidden>
+        <span class="alt-urls-title">Địa chỉ dự phòng khác trên laptop:</span>
+        <div id="altUrlsList" class="alt-urls-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings & Storage Modal Dialog -->
+  <dialog id="settingsDialog" class="modal modal-lg" closedby="any" aria-labelledby="settingsTitle">
+    <div class="modal-header">
+      <h1 id="settingsTitle" class="modal-title">Cài đặt LanShare <span id="settingsVerBadge" class="badge-mini"></span></h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Đóng">✕</button>
+      </form>
+    </div>
+
+    <div class="modal-body settings-body">
+      <!-- 1. Storage Directory -->
+      <section class="setting-group">
+        <h2 class="setting-heading">Vị trí lưu trữ file trên Laptop</h2>
+
+        <div class="path-input-row">
+          <input id="inputSaveDir" type="text" class="text-input" placeholder="Ví dụ: D:\LanShare" aria-label="Đường dẫn thư mục lưu file">
+          <button id="btnApplySaveDir" type="button" class="btn btn-primary">Lưu đường dẫn</button>
+        </div>
+        <p id="saveDirStatus" class="modal-hint" role="status" aria-live="polite" hidden></p>
+
+        <div class="path-tool-buttons">
+          <button id="btnPickNative" type="button" class="btn btn-sm btn-secondary">
+            📂 Chọn bằng hộp thoại Windows
+          </button>
+          <button id="btnToggleBrowser" type="button" class="btn btn-sm btn-secondary">
+            🗂 Duyệt thư mục ngay trên web
+          </button>
+          <button id="btnOpenFolderModal" type="button" class="btn btn-sm btn-ghost">
+            ↗ Mở Explorer
+          </button>
+        </div>
+
+        <div id="presetsWrap" class="presets-row"></div>
+
+        <!-- Built-in Web Folder Browser -->
+        <div id="folderBrowser" class="folder-browser" hidden>
+          <div class="fb-bar">
+            <button id="btnFbUp" type="button" class="btn btn-sm btn-ghost">⬆ Lên</button>
+            <code id="fbCurrentPath" class="fb-path">Ổ đĩa</code>
+            <button id="btnFbChooseCurrent" type="button" class="btn btn-sm btn-primary">Chọn thư mục này</button>
+          </div>
+          <div class="fb-mkdir-row">
+            <input id="inputNewFolder" type="text" class="text-input text-input-sm" placeholder="Tên thư mục mới (tùy chọn)...">
+            <button id="btnFbMkdir" type="button" class="btn btn-sm btn-secondary">+ Tạo thư mục</button>
+          </div>
+          <div id="fbList" class="fb-list"></div>
+        </div>
+
+        <label class="toggle-row">
+          <div>
+            <div class="toggle-title">Tự tạo thư mục con theo ngày (YYYY-MM-DD)</div>
+            <div class="toggle-desc">Phân loại file nhận mỗi ngày gọn gàng hơn</div>
+          </div>
+          <input id="chkSubfolderDate" type="checkbox" class="switch-input">
+        </label>
+
+        <p class="mobile-note">
+          Lưu ý: Đường dẫn trên áp dụng cho <strong>Laptop (ThinkPad)</strong>. Trên <strong>Samsung S25</strong>, file tải về sẽ lưu vào thư mục <code>Downloads</code> mặc định của điện thoại.
+        </p>
+      </section>
+
+      <!-- 2. Windows Auto-Start, Firewall & Device Name -->
+      <section class="setting-group">
+        <h2 class="setting-heading">Thiết bị &amp; Hệ thống Windows</h2>
+
+        <label id="autostartRow" class="toggle-row" hidden>
+          <div>
+            <div class="toggle-title">Khởi động ngầm cùng Windows</div>
+            <div class="toggle-desc">Tự chạy dưới khay hệ thống (System Tray) mỗi khi mở máy</div>
+          </div>
+          <input id="chkAutostart" type="checkbox" class="switch-input">
+        </label>
+
+        <div id="firewallRow" class="firewall-row" hidden>
+          <div>
+            <div class="toggle-title">Mở Firewall &amp; chuyển Wi-Fi sang Private</div>
+            <div class="toggle-desc">Bấm 1 lần khi sang mạng Wi-Fi mới nếu điện thoại chưa tìm thấy laptop</div>
+          </div>
+          <button id="btnSetupFirewall" type="button" class="btn btn-sm btn-secondary">Cấu hình Firewall</button>
+        </div>
+
+        <div class="field-row">
+          <label for="inputDeviceNick" class="field-label">Tên thiết bị này khi hiển thị trong danh sách:</label>
+          <div class="path-input-row">
+            <input id="inputDeviceNick" type="text" class="text-input" maxlength="40" placeholder="Ví dụ: Samsung S25 hoặc ThinkPad X1">
+            <button id="btnSaveDeviceNick" type="button" class="btn btn-secondary">Đặt tên</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Optional 4-Digit PIN -->
+      <section class="setting-group">
+        <h2 class="setting-heading">Bảo vệ bằng mã PIN 4 số (tùy chọn)</h2>
+        <label class="toggle-row">
+          <div>
+            <div class="toggle-title">Bật mã PIN cho thiết bị mới trên Wi-Fi</div>
+            <div class="toggle-desc">Mặc định tắt để vào thẳng. Khi bật, S25 chỉ cần nhập 1 lần và nhớ 30 ngày.</div>
+          </div>
+          <input id="chkPinEnabled" type="checkbox" class="switch-input">
+        </label>
+
+        <div id="pinConfigBox" class="pin-config-box" hidden>
+          <div class="path-input-row">
+            <input id="inputNewPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="text-input pin-field" placeholder="Nhập 4 số (vd: 2580)" aria-label="Mã PIN 4 số mới">
+            <button id="btnSavePin" type="button" class="btn btn-primary">Áp dụng PIN</button>
+          </div>
+          <p id="pinConfigStatus" class="modal-hint"></p>
+        </div>
+      </section>
+
+      <!-- 4. Theme (3-state: System / Light / Dark) -->
+      <section class="setting-group">
+        <h2 class="setting-heading">Giao diện hiển thị</h2>
+        <div class="theme-picker" role="radiogroup" aria-label="Chọn chế độ màu giao diện">
+          <button type="button" class="theme-opt" data-theme="system" role="radio" aria-checked="true">
+            <span>Theo máy</span>
+            <small id="systemThemeHint"></small>
+          </button>
+          <button type="button" class="theme-opt" data-theme="light" role="radio" aria-checked="false">
+            <span>Sáng</span>
+          </button>
+          <button type="button" class="theme-opt" data-theme="dark" role="radio" aria-checked="false">
+            <span>Tối</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Clear History Confirmation Modal Dialog -->
+  <dialog id="clearDialog" class="modal modal-sm" closedby="any" aria-labelledby="clearTitle">
+    <div class="modal-header">
+      <h1 id="clearTitle" class="modal-title">Dọn danh sách hiển thị?</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Đóng">✕</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <p class="modal-text">Mặc định chỉ xóa lịch sử trên giao diện web và <strong>giữ nguyên toàn bộ file</strong> đã lưu trên máy tính.</p>
+      <label class="checkbox-row">
+        <input id="chkDeleteFilesDisk" type="checkbox">
+        <span>Đồng thời xóa luôn các file đã lưu trên ổ cứng laptop</span>
+      </label>
+      <form method="dialog" class="modal-footer">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Hủy</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Xác nhận dọn</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- PIN Unlock Modal Dialog (shown on remote LAN devices when PIN is active) -->
+  <dialog id="pinDialog" class="modal modal-sm" closedby="none" aria-labelledby="pinTitle">
+    <div class="modal-header">
+      <h1 id="pinTitle" class="modal-title">Nhập mã PIN 4 số</h1>
+    </div>
+    <div class="modal-body pin-unlock-body">
+      <p class="modal-text">LanShare trên laptop đang bật bảo vệ bằng mã PIN. Bạn chỉ cần nhập 1 lần, thiết bị sẽ tự nhớ.</p>
+      <div id="pinDots" class="pin-dots" aria-live="polite" aria-label="Số chữ số PIN đã nhập">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+      <p id="pinErrorMsg" class="pin-error" role="alert"></p>
+      <div class="keypad" aria-label="Bàn phím số PIN">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-muted" data-key="clear">Xóa</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-muted" data-key="back" aria-label="Xóa 1 số">⌫</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Accessible Live Region fallback for screen readers -->
+  <p class="sr-only">Thông báo trạng thái</p>
+  <div id="srAnnouncer" class="sr-only" aria-live="polite"></div>
+
+  <!-- Persistent Popover Toast Region -->
+  <div id="toastRegion" class="toast-region" role="region" aria-label="Thông báo"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

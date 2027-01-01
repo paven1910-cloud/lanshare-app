@@ -1,0 +1,25 @@
+{
+  "name": "LanShare — Truyền file Wi-Fi",
+  "short_name": "LanShare",
+  "description": "Truyền tệp tin, ảnh, video và văn bản siêu nhanh giữa điện thoại và laptop qua mạng Wi-Fi nội bộ.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1017",
+  "theme_color": "#1a65eb",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Secrets & Android signing keystores (NEVER commit!)
+*.jks
+*.keystore
+keystore.env
+keystore.properties
+local.properties
+
+# Build outputs & binaries
+dist/
+*.exe
+*.exe.old
+*.exe.new
+*.apk
+*.aab
+*.syso
+
+# Runtime data
+config.json
+history.json
+lanshare.log
+
+# Android / Gradle build caches
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
