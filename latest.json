@@ -1,0 +1,12 @@
+{
+  "version": "2.0.1",
+  "android_version_code": 20001,
+  "published_at": "2027-01-01T14:03:16Z",
+  "changelog": "v2.0.1: Sửa triệt để nút 'Mở thư mục' trên Windows 11 — dùng Windows Shell API (SHOpenFolderAndSelectItems) và tự động đưa cửa sổ File Explorer nổi lên trên cùng trước Chrome kèm bôi đậm đúng file vừa nhận.",
+  "pc_url": "https://raw.githubusercontent.com/paven1910-cloud/lanshare-app/releases/LanShare.exe",
+  "pc_sha256": "a6c9f0662b9689ba7111e7d72c2570a1138c1eb78c31d1a6d59925f0ca198249",
+  "pc_size": 8835584,
+  "android_url": "https://raw.githubusercontent.com/paven1910-cloud/lanshare-app/releases/LanShare.apk",
+  "android_sha256": "084125c65f2faadb045526b07c1ac00f74aca13b3fed29307cb2bba55637e7fb",
+  "android_size": 62112
+}
